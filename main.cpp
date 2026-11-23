@@ -1,5 +1,6 @@
 #include "cmath"
 #include "raylib.h"
+#include <array>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -13,7 +14,7 @@ const int screenHeight = 450;
 
 struct Object {
   std::vector<Vector3> vertices;
-  std::vector<std::vector<int>> edges;
+  std::vector<std::array<int, 3>> faces;
 };
 
 Object loadObj(string filename) {
@@ -28,18 +29,16 @@ Object loadObj(string filename) {
       stringstream ss(line);
       char firstChar2;
       float x, y, z;
-      // std::cout << line << "\n";
       ss >> firstChar2 >> x >> y >> z;
       obj.vertices.push_back({x, y, z});
+
+    } else if (firstChar == 'f') { // triangles
+      stringstream ss(line);
+      char firstChar2;
+      int i, j, k;
+      ss >> firstChar2 >> i >> j >> k;
+      obj.faces.push_back({i, j, k});
     };
-    //} else if (firstChar == 'l') { // edges
-    stringstream ss(line);
-    char firstChar2;
-    int i, j;
-    // std::cout << line << "\n";
-    ss >> firstChar2 >> i >> j;
-    obj.edges.push_back({i, j});
-    //};
   };
 
   // origin added
@@ -100,7 +99,7 @@ int main(void) {
 
   SetTargetFPS(60);
 
-  Object file = loadObj("obj/hamster.obj");
+  Object file = loadObj("obj/cube.obj");
   Vector3 angle = {0, 0, 0};
   Vector3 translations = {0, 0, 3};
 
@@ -152,14 +151,18 @@ int main(void) {
     };
 
     // edges loop
-    //  for (int i = 0; i < 12; i++) {
-    //    Vector3 vertexA =
-    //        project(file.vertices[file.edges[i][0]], angle, translations);
-    //    Vector3 vertexB =
-    //        project(file.vertices[file.edges[i][1]], angle, translations);
+    for (int i = 0; i < file.faces.size(); i++) {
+      Vector3 vertexA =
+          project(file.vertices[file.faces[i][0] - 1], angle, translations);
+      Vector3 vertexB =
+          project(file.vertices[file.faces[i][1] - 1], angle, translations);
+      Vector3 vertexC =
+          project(file.vertices[file.faces[i][2] - 1], angle, translations);
 
-    //    DrawLine(vertexA.x, vertexA.y, vertexB.x, vertexB.y, GREEN);
-    //  };
+      DrawLine(vertexA.x, vertexA.y, vertexB.x, vertexB.y, GREEN);
+      DrawLine(vertexB.x, vertexB.y, vertexC.x, vertexC.y, GREEN);
+      DrawLine(vertexC.x, vertexC.y, vertexA.x, vertexA.y, GREEN);
+    };
 
     DrawText(TextFormat("angle x: %f", angle.x), 0, 0, 25, BLACK);
     DrawText(TextFormat("angle y: %f", angle.y), 0, 20, 25, BLACK);
