@@ -11,36 +11,13 @@ using namespace std;
 const int screenWidth = 800;
 const int screenHeight = 450;
 
-// Vector3 vertices[8]{
-//     {1, 1, -1}, {1, -1, -1}, {-1, -1, -1}, {-1, 1, -1},
-//
-//     {1, 1, 1},  {1, -1, 1},  {-1, -1, 1},  {-1, 1, 1},
-// };
-
-// std::vector auto manage memory
-// + relative to size (.size())
-// std::vector<Vector3> vertices{
-//    {1, 1, -1}, {1, -1, -1}, {-1, -1, -1}, {-1, 1, -1},
-//
-//    {1, 1, 1},  {1, -1, 1},  {-1, -1, 1},  {-1, 1, 1},
-//
-//};
-
-// struct Object {
-// 	std::vector<Vector3> vertices;
-// 	std::vector<std::vector<int>> edges;
-// };
-
-int edges[12][2]{
-    {0, 1}, {1, 2}, {2, 3}, {3, 0},
-
-    {4, 5}, {5, 6}, {6, 7}, {7, 4},
-
-    {0, 4}, {1, 5}, {2, 6}, {3, 7},
+struct Object {
+  std::vector<Vector3> vertices;
+  std::vector<std::vector<int>> edges;
 };
 
-std::vector<Vector3> loadObj(string filename) {
-  std::vector<Vector3> vertices;
+Object loadObj(string filename) {
+  Object obj;
   ifstream inputFile(filename);
   string line;
 
@@ -51,19 +28,27 @@ std::vector<Vector3> loadObj(string filename) {
       stringstream ss(line);
       char firstChar2;
       float x, y, z;
-      std::cout << line << "\n";
+      // std::cout << line << "\n";
       ss >> firstChar2 >> x >> y >> z;
-      vertices.push_back({x, y, z});
-
-      // } else if (firstChar == 'f') { // edges
-      // stringstream ss(line);
+      obj.vertices.push_back({x, y, z});
     };
+    //} else if (firstChar == 'l') { // edges
+    stringstream ss(line);
+    char firstChar2;
+    int i, j;
+    // std::cout << line << "\n";
+    ss >> firstChar2 >> i >> j;
+    obj.edges.push_back({i, j});
+    //};
   };
+
+  // origin added
+  obj.vertices.push_back({0, 0, 0});
 
   std::cout << filename << " loaded\n";
   inputFile.close();
 
-  return vertices;
+  return obj;
 };
 
 Vector3 rotation(Vector3 vertex, Vector3 angle) {
@@ -89,16 +74,17 @@ Vector3 rotation(Vector3 vertex, Vector3 angle) {
   return vertex;
 };
 
-Vector3 project(Vector3 vertex, Vector3 angle) {
+Vector3 project(Vector3 vertex, Vector3 angle, Vector3 translations) {
   // 1. rotation
   vertex = rotation(vertex, angle);
 
-  // 2. z translation
-  int distance = 3;
-  vertex.z += distance;
+  // 2. translations
+  vertex.x += translations.x;
+  vertex.y += translations.y;
+  vertex.z += translations.z;
 
   // 3. perspective
-  float focal = 200.0f;
+  float focal = 300.0f;
   vertex = {vertex.x * focal / vertex.z, vertex.y * focal / vertex.z, vertex.z};
 
   // 4. scaled
@@ -113,16 +99,14 @@ int main(void) {
   InitWindow(screenWidth, screenHeight, "Test raylib");
 
   SetTargetFPS(60);
-  //   Object cube = {
-  //   	cube.vertices, cube.edges = loadObj("obj/cube.obj")
-  //   };
 
-  std::vector<Vector3> vertices = loadObj("obj/cube.obj");
+  Object file = loadObj("obj/hamster.obj");
   Vector3 angle = {0, 0, 0};
+  Vector3 translations = {0, 0, 3};
 
-  for (int i; i < vertices.size(); i++) {
-    std::cout << vertices[i].x << ", " << vertices[i].y << ", " << vertices[i].z
-              << "\n";
+  for (int i; i < file.vertices.size(); i++) {
+    std::cout << file.vertices[i].x << ", " << file.vertices[i].y << ", "
+              << file.vertices[i].z << "\n";
   };
 
   while (!WindowShouldClose()) {
@@ -133,16 +117,26 @@ int main(void) {
     // step1: update
     if (IsKeyDown(KEY_RIGHT))
       angle.y += rotationSpeed * dt;
-    if (IsKeyDown(KEY_LEFT))
+    else if (IsKeyDown(KEY_LEFT))
       angle.y -= rotationSpeed * dt;
-    if (IsKeyDown(KEY_UP))
+    else if (IsKeyDown(KEY_UP))
       angle.x += rotationSpeed * dt;
-    if (IsKeyDown(KEY_DOWN))
+    else if (IsKeyDown(KEY_DOWN))
       angle.x -= rotationSpeed * dt;
 
-    // std::cout << "x: " << angle.x << "\n";
-    // std::cout << "y: " << angle.y << "\n";
-    // std::cout << "z: " << angle.z << "\n";
+    else if (IsKeyDown(KEY_D))
+      translations.x -= rotationSpeed * dt;
+    else if (IsKeyDown(KEY_A))
+      translations.x += rotationSpeed * dt;
+    else if (IsKeyDown(KEY_W))
+      translations.y += rotationSpeed * dt;
+    else if (IsKeyDown(KEY_S))
+      translations.y -= rotationSpeed * dt;
+
+    else if (IsKeyDown(KEY_Q))
+      translations.z += 0.2;
+    else if (IsKeyDown(KEY_E))
+      translations.z -= 0.2;
 
     // step2: draw
     BeginDrawing();
@@ -150,24 +144,33 @@ int main(void) {
     ClearBackground({84, 84, 84});
 
     // vertices loop
-    for (int i = 0; i < vertices.size(); i++) {
-      Vector3 vertex = project(vertices[i], angle);
 
-      DrawCircle(vertex.x, vertex.y, 3, GREEN);
+    for (int i = 0; i < file.vertices.size(); i++) {
+      Vector3 vertex = project(file.vertices[i], angle, translations);
+
+      DrawCircle(vertex.x, vertex.y, 3 / std::abs(vertex.z) + 1, GREEN);
     };
 
     // edges loop
-    for (int i = 0; i < 12; i++) {
-      Vector3 vertexA = project(vertices[edges[i][0]], angle);
-      Vector3 vertexB = project(vertices[edges[i][1]], angle);
+    //  for (int i = 0; i < 12; i++) {
+    //    Vector3 vertexA =
+    //        project(file.vertices[file.edges[i][0]], angle, translations);
+    //    Vector3 vertexB =
+    //        project(file.vertices[file.edges[i][1]], angle, translations);
 
-      DrawLine(vertexA.x, vertexA.y, vertexB.x, vertexB.y, GREEN);
-    };
+    //    DrawLine(vertexA.x, vertexA.y, vertexB.x, vertexB.y, GREEN);
+    //  };
 
     DrawText(TextFormat("angle x: %f", angle.x), 0, 0, 25, BLACK);
     DrawText(TextFormat("angle y: %f", angle.y), 0, 20, 25, BLACK);
     DrawText(TextFormat("angle z: %f", angle.z), 0, 40, 25, BLACK);
-    DrawText(TextFormat("sizeof vertices: %d", vertices.size()), 0, 60, 25,
+    DrawText(TextFormat("sizeof vertices: %d", file.vertices.size()), 0, 60, 25,
+             BLACK);
+    DrawText(TextFormat("x: %f", translations.x), screenWidth - 150, 0, 25,
+             BLACK);
+    DrawText(TextFormat("y: %f", translations.y), screenWidth - 150, 20, 25,
+             BLACK);
+    DrawText(TextFormat("z: %f", translations.z), screenWidth - 150, 40, 25,
              BLACK);
 
     EndDrawing();
