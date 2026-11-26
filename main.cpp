@@ -14,13 +14,14 @@ const int screenHeight = 450;
 
 struct Object {
   std::vector<Vector3> vertices;
-  std::vector<std::array<int, 3>> faces;
+  std::vector<std::vector<int>> polygones;
 };
 
 Object loadObj(string filename) {
   Object obj;
   ifstream inputFile(filename);
   string line;
+  string element;
 
   while (getline(inputFile, line)) {
     char firstChar = line[0];
@@ -32,12 +33,31 @@ Object loadObj(string filename) {
       ss >> firstChar2 >> x >> y >> z;
       obj.vertices.push_back({x, y, z});
 
-    } else if (firstChar == 'f') { // triangles
+    } else if (firstChar == 'f') { // polygones 4 vertex
       stringstream ss(line);
       char firstChar2;
-      int i, j, k;
-      ss >> firstChar2 >> i >> j >> k;
-      obj.faces.push_back({i, j, k});
+      string i, j, k, l;
+      // on remplie les valeurs avant de les mettre dans l'array
+      ss >> firstChar2 >> i >> j >> k >> l;
+      std::array<string, 4> elements = {i, j, k, l};
+      std::vector<int> vertexLine;
+      for (int i = 0; i <= elements.size() - 1; i++) {
+        int a, b, c;
+        // a -> vertex , b -> vt etc... (b et c inutile)
+        // elements -> 432/7610/5660 517/7611/5657 2541/7612/5656 1362/7613/5659
+        // element -> 432/7610/5660
+        //             a    b   c
+        stringstream ss2(elements[i]);
+        getline(ss2, element, '/');
+        stringstream ss3(element);
+        ss3 >> a >> b >> c;
+        vertexLine.push_back(a);
+      };
+      std::vector<int> temp;
+      for (int i = 0; i <= vertexLine.size() - 1; i++)
+        temp.push_back(vertexLine[i]);
+
+      obj.polygones.push_back(temp);
     };
   };
 
@@ -93,20 +113,25 @@ Vector3 project(Vector3 vertex, Vector3 angle, Vector3 translations) {
   return vertex;
 };
 
-int main(void) {
+int main(int argc, char *argv[]) {
 
   InitWindow(screenWidth, screenHeight, "Test raylib");
 
   SetTargetFPS(60);
 
-  Object file = loadObj("obj/cube.obj");
+  if (argc < 2)
+    std::cout << "Usage: ./main <file.obj>" << endl;
+
+  // argv[0] -> ./main, argv[1] -> <file.obj>
+  const char *filePath = argv[1];
+  Object file = loadObj(filePath);
   Vector3 angle = {0, 0, 0};
   Vector3 translations = {0, 0, 3};
 
-  for (int i; i < file.vertices.size(); i++) {
-    std::cout << file.vertices[i].x << ", " << file.vertices[i].y << ", "
-              << file.vertices[i].z << "\n";
-  };
+  //  for (int i; i < file.vertices.size(); i++) {
+  //    std::cout << file.vertices[i].x << ", " << file.vertices[i].y << ", "
+  //              << file.vertices[i].z << "\n";
+  //  };
 
   while (!WindowShouldClose()) {
 
@@ -150,18 +175,27 @@ int main(void) {
       DrawCircle(vertex.x, vertex.y, 3 / std::abs(vertex.z) + 1, GREEN);
     };
 
-    // edges loop
-    for (int i = 0; i < file.faces.size(); i++) {
+    // polygones edges loop
+    for (int i = 0; i < file.polygones.size(); i++) {
       Vector3 vertexA =
-          project(file.vertices[file.faces[i][0] - 1], angle, translations);
+          project(file.vertices[file.polygones[i][0] - 1], angle, translations);
       Vector3 vertexB =
-          project(file.vertices[file.faces[i][1] - 1], angle, translations);
+          project(file.vertices[file.polygones[i][1] - 1], angle, translations);
       Vector3 vertexC =
-          project(file.vertices[file.faces[i][2] - 1], angle, translations);
+          project(file.vertices[file.polygones[i][2] - 1], angle, translations);
+      Vector3 vertexD =
+          project(file.vertices[file.polygones[i][3] - 1], angle, translations);
 
       DrawLine(vertexA.x, vertexA.y, vertexB.x, vertexB.y, GREEN);
       DrawLine(vertexB.x, vertexB.y, vertexC.x, vertexC.y, GREEN);
-      DrawLine(vertexC.x, vertexC.y, vertexA.x, vertexA.y, GREEN);
+      DrawLine(vertexC.x, vertexC.y, vertexD.x, vertexD.y, GREEN);
+      DrawLine(vertexD.x, vertexC.y, vertexA.x, vertexA.y, GREEN);
+
+      Vector2 ptA = {vertexA.x, vertexA.y};
+      Vector2 ptB = {vertexB.x, vertexB.y};
+      Vector2 ptC = {vertexC.x, vertexC.y};
+      Vector2 ptD = {vertexD.x, vertexD.y};
+      // DrawTriangle(ptA, ptB, ptC, GREEN);
     };
 
     DrawText(TextFormat("angle x: %f", angle.x), 0, 0, 25, BLACK);
