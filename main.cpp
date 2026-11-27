@@ -7,6 +7,12 @@
 #include <string>
 #include <vector>
 
+// TODO
+// + clipping
+// + handle every polygones (not only w/ 4 vertices)
+// + camera movement
+// + textures
+
 using namespace std;
 
 const int screenWidth = 800;
@@ -153,9 +159,9 @@ int main(int argc, char *argv[]) {
     else if (IsKeyDown(KEY_A))
       translations.x += rotationSpeed * dt;
     else if (IsKeyDown(KEY_W))
-      translations.y += rotationSpeed * dt;
-    else if (IsKeyDown(KEY_S))
       translations.y -= rotationSpeed * dt;
+    else if (IsKeyDown(KEY_S))
+      translations.y += rotationSpeed * dt;
 
     else if (IsKeyDown(KEY_Q))
       translations.z += 0.2;
@@ -172,7 +178,8 @@ int main(int argc, char *argv[]) {
     for (int i = 0; i < file.vertices.size(); i++) {
       Vector3 vertex = project(file.vertices[i], angle, translations);
 
-      DrawCircle(vertex.x, vertex.y, 3 / std::abs(vertex.z) + 1, GREEN);
+      if (vertex.z > 0)
+        DrawCircle(vertex.x, vertex.y, 3 / std::abs(vertex.z) + 1, GREEN);
     };
 
     // polygones edges loop
@@ -186,10 +193,13 @@ int main(int argc, char *argv[]) {
       Vector3 vertexD =
           project(file.vertices[file.polygones[i][3] - 1], angle, translations);
 
-      DrawLine(vertexA.x, vertexA.y, vertexB.x, vertexB.y, GREEN);
-      DrawLine(vertexB.x, vertexB.y, vertexC.x, vertexC.y, GREEN);
-      DrawLine(vertexC.x, vertexC.y, vertexD.x, vertexD.y, GREEN);
-      DrawLine(vertexD.x, vertexC.y, vertexA.x, vertexA.y, GREEN);
+      if ((vertexA.z > 0) && (vertexB.z > 0) && (vertexC.z > 0) &&
+          (vertexD.z > 0)) {
+        DrawLine(vertexA.x, vertexA.y, vertexB.x, vertexB.y, GREEN);
+        DrawLine(vertexB.x, vertexB.y, vertexC.x, vertexC.y, GREEN);
+        DrawLine(vertexC.x, vertexC.y, vertexD.x, vertexD.y, GREEN);
+        DrawLine(vertexD.x, vertexC.y, vertexA.x, vertexA.y, GREEN);
+      }
 
       Vector2 ptA = {vertexA.x, vertexA.y};
       Vector2 ptB = {vertexB.x, vertexB.y};
